@@ -5,6 +5,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+compose() {
+  docker compose -f "$ROOT_DIR/database/docker-compose.yml" \
+    --env-file "$ROOT_DIR/.env" "$@"
+}
+
 # 1. Локальный .env: создаём из шаблона и генерируем секреты, если их нет.
 if [ ! -f .env ]; then
   cp .env.example .env
@@ -31,8 +36,8 @@ cmake -S . -B build
 cmake --build build --parallel
 
 # 3. PostgreSQL и схема.
-docker compose up -d
-until docker compose exec -T postgres pg_isready -U postgres -d iot_platform >/dev/null 2>&1; do
+compose up -d
+until compose exec -T postgres pg_isready -U postgres -d iot_platform >/dev/null 2>&1; do
   sleep 1
 done
 for attempt in {1..60}; do
@@ -43,11 +48,11 @@ for attempt in {1..60}; do
   fi
   sleep 1
 done
-if ! docker compose exec -T postgres psql -U postgres -d postgres -tAc \
+if ! compose exec -T postgres psql -U postgres -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname='iot_platform'" | grep -q 1; then
-  docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE iot_platform;"
+  compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE iot_platform;"
 fi
-docker compose run --rm db-init
+compose run --rm db-init
 
 # 4. Освобождаем порты сервисов от прошлых запусков.
 for port in 8080 8081 8082 8083; do
@@ -75,7 +80,7 @@ cleanup() {
     kill "$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
-  docker compose down
+  compose down
 }
 trap cleanup INT TERM EXIT
 

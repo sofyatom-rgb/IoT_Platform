@@ -1,3 +1,5 @@
+name: iot_platform
+
 services:
   postgres:
     image: postgres:16
@@ -25,7 +27,7 @@ services:
     environment:
       PGPASSWORD: postgres
     volumes:
-      - ./database/init.sql:/init.sql:ro
+      - ./init.sql:/init.sql:ro
     entrypoint: [ "psql" ]
     command:
       - "-h"
