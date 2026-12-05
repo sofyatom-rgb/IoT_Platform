@@ -25,7 +25,7 @@ services:
     environment:
       PGPASSWORD: postgres
     volumes:
-      - ./init.sql:/init.sql:ro
+      - ./database/init.sql:/init.sql:ro
     entrypoint: [ "psql" ]
     command:
       - "-h"

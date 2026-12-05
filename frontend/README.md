@@ -8,7 +8,7 @@ Russian-language mission-control SPA для IoT Platform.
 
 ```sh
 cd ..
-./run.sh
+./scripts/start-local.sh
 ```
 
 Затем в отдельном терминале:
@@ -19,7 +19,7 @@ pnpm install
 pnpm dev
 ```
 
-`run.sh` создаст `frontend/.env` из `.env.example`, если файла нет. По умолчанию
+`scripts/start-local.sh` создаст `frontend/.env` из `.env.example`, если файла нет. По умолчанию
 используется live-режим: Vite проксирует `/api/core`, `/api/rules` и
 `/api/notifications` на порты `8080`, `8083` и `8082` соответственно.
 

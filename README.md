@@ -29,8 +29,18 @@ IoT Platform — учебный backend для регистрации польз
 IoT_Platform/
 ├── CMakeLists.txt                    # Корневая сборка: C++26, Drogon и приложения
 ├── docker-compose.yml                # PostgreSQL, проверка готовности, автоматический db-init
-├── init.sql                          # Создание таблиц и внешних ключей
+├── database/
+│   └── init.sql                      # Создание таблиц и внешних ключей
 ├── README.md                         # Это руководство
+│
+├── docs/
+│   ├── api/postman/                  # Коллекции и окружения Postman
+│   ├── diagrams/                     # Диаграммы проекта
+│   └── testing/                      # Инструкции по тестированию
+├── scripts/
+│   ├── start-local.sh                # Локальная сборка и запуск всех сервисов
+│   ├── dev-smtp.sh                   # Вспомогательный SMTP-скрипт
+│   └── test-email.sh                 # Отправка тестового письма
 │
 ├── iot_core/                         # Основной HTTP API и доступ к данным
 │   ├── CMakeLists.txt                # Цель сборки iot_core и копирование конфигов
@@ -232,9 +242,9 @@ docker compose up -d
 В Compose описаны два сервиса:
 
 - `postgres` запускает PostgreSQL 16 и сохраняет данные в Docker volume `postgres_data`;
-- `db-init` ждёт успешного healthcheck PostgreSQL, затем запускает `psql` с файлом `init.sql`.
+- `db-init` ждёт успешного healthcheck PostgreSQL, затем запускает `psql` с файлом `database/init.sql`.
 
-То есть схема инициализируется автоматически при `docker compose up`; вручную выполнять `psql` для обычного запуска не требуется. Это работает и с уже созданным volume. Скрипт `init.sql` использует `CREATE TABLE IF NOT EXISTS`: он создаёт отсутствующие таблицы и не удаляет существующие строки.
+То есть схема инициализируется автоматически при `docker compose up`; вручную выполнять `psql` для обычного запуска не требуется. Это работает и с уже созданным volume. Скрипт `database/init.sql` использует `CREATE TABLE IF NOT EXISTS`: он создаёт отсутствующие таблицы и не удаляет существующие строки.
 
 Успешная инициализация `db-init` завершается кодом `0`. Это одноразовый контейнер-задача, поэтому после запуска он может отображаться как `Exited (0)` — это нормально. Проверить таблицы можно командой из раздела [Работа с PostgreSQL вручную](#работа-с-postgresql-вручную).
 
@@ -703,7 +713,7 @@ docker compose exec -T postgres psql -U postgres -d iot_platform \
 
 ## Структура базы данных
 
-Инициализирующий скрипт `init.sql` задаёт четыре таблицы:
+Инициализирующий скрипт `database/init.sql` задаёт четыре таблицы:
 
 ```text
 users
@@ -780,7 +790,7 @@ docker compose logs db-init
 docker compose down
 ```
 
-После следующего `docker compose up -d` PostgreSQL запустится с сохранёнными данными, а `db-init` снова применит `init.sql`. Благодаря `IF NOT EXISTS` существующие таблицы не пересоздаются.
+После следующего `docker compose up -d` PostgreSQL запустится с сохранёнными данными, а `db-init` снова применит `database/init.sql`. Благодаря `IF NOT EXISTS` существующие таблицы не пересоздаются.
 
 ### Сбросить данные и заново создать чистую базу
 
@@ -791,18 +801,18 @@ docker compose down -v
 docker compose up -d
 ```
 
-После создания чистой базы автоматический `db-init` создаст таблицы из актуального `init.sql`.
+После создания чистой базы автоматический `db-init` создаст таблицы из актуального `database/init.sql`.
 
-### Повторно применить `init.sql` вручную
+### Повторно применить `database/init.sql` вручную
 
 В обычном режиме это не нужно: `db-init` выполняет скрипт при запуске Compose. Если требуется вызвать его отдельно:
 
 ```sh
 docker compose exec -T postgres psql -U postgres -d iot_platform \
-  -v ON_ERROR_STOP=1 < init.sql
+  -v ON_ERROR_STOP=1 < database/init.sql
 ```
 
-`init.sql` создаёт отсутствующие таблицы и добавляет отсутствующую колонку `telegram_chat_id` к уже существующей таблице `users`. Для других изменений схемы нужны отдельные SQL-миграции или сброс базы.
+`database/init.sql` создаёт отсутствующие таблицы и добавляет отсутствующую колонку `telegram_chat_id` к уже существующей таблице `users`. Для других изменений схемы нужны отдельные SQL-миграции или сброс базы.
 
 ## Ограничения и безопасность
 
@@ -881,7 +891,7 @@ ctest --test-dir build-tests --output-on-failure -V
 ./scripts/run-postgres-tests.sh
 ```
 
-Скрипт поднимает сервис `postgres` из Compose, ждёт готовности сервера, создаёт `iot_platform_test` (если её ещё нет), применяет `init.sql`, конфигурирует CMake с `BUILD_POSTGRES_INTEGRATION_TESTING=ON`, собирает цель `repository_integration_tests` и запускает только её. Он не удаляет и не очищает базу приложения `iot_platform`.
+Скрипт поднимает сервис `postgres` из Compose, ждёт готовности сервера, создаёт `iot_platform_test` (если её ещё нет), применяет `database/init.sql`, конфигурирует CMake с `BUILD_POSTGRES_INTEGRATION_TESTING=ON`, собирает цель `repository_integration_tests` и запускает только её. Он не удаляет и не очищает базу приложения `iot_platform`.
 
 По умолчанию используется подключение `127.0.0.1:5433`, пользователь/пароль `postgres`/`postgres`, база `iot_platform_test`. Подробная инструкция есть в [`docs/POSTGRES_TESTS.md`](docs/POSTGRES_TESTS.md).
 
